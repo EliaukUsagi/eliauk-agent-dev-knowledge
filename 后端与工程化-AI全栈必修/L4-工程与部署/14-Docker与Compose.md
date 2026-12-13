@@ -1,10 +1,10 @@
-# 13 Docker 与 Compose
+# 14 Docker 与 Compose
 
 > 本章目标：理解容器的本质（**namespace + cgroup + 分层镜像**），能写出并审查**三栈生产级 Dockerfile**（多阶段构建、层缓存、非 root、PID 1 与信号），掌握镜像**安全与体积**的取舍，并用 **Docker Compose** 在本地编排一个完整的 AI 应用，同时避开 Apple Silicon 与服务器之间的**多架构**陷阱。
 >
 > 版本基线：Docker Engine 29.x（新安装默认使用 containerd 镜像存储）、Docker Compose v5（2025 年 12 月发布，官方说明与 v2 功能等价，主要新增 Go SDK；文件格式遵循 Compose Specification）、BuildKit（Engine 23.0 起为默认构建器）；示例运行时为 Spring Boot 4.1 / Java 25、Node.js 26 LTS、Python 3.14。具体参数以官方文档为准。
 >
-> 边界：FastAPI + LangGraph 服务的最小 Docker 化示例见 [LangChain 12 章 4.5](../../LangChain-LangGraph入门到进阶/12-调试评估与生产部署.md#45-docker-化)；应用层优雅停机见 [08 章](../L2-核心能力/08-并发与可靠性.md#七优雅停机)；K8s 见 [14 章](./14-Kubernetes核心与实践.md)；部署形态与单机拓扑见 [15 章](./15-部署架构与云.md)；CI 中的镜像构建、扫描、签名见 [16 章](./16-CICD与发布策略.md#八供应链安全)。
+> 边界：FastAPI + LangGraph 服务的最小 Docker 化示例见 [LangChain 12 章 4.5](../../LangChain-LangGraph入门到进阶/12-调试评估与生产部署.md#45-docker-化)；应用层优雅停机见 [09 章](../L2-核心能力/09-并发与可靠性.md#七优雅停机)；K8s 见 [15 章](./15-Kubernetes核心与实践.md)；部署形态与单机拓扑见 [16 章](./16-部署架构与云.md)；CI 中的镜像构建、扫描、签名见 [17 章](./17-CICD与发布策略.md#八供应链安全)。
 
 ---
 
@@ -19,7 +19,7 @@
 | 体积 | GB 级 | MB 到数百 MB |
 | 安全隔离 | 强 | 较弱，内核漏洞可能逃逸；执行不可信代码需要 gVisor / 微虚拟机（[企业级 10 章第六节](../../企业级AI应用开发实战/10-安全权限与上线清单.md#六代码执行沙箱)） |
 
-> 🎯 **落地要点**：**容器就是宿主机上一个被隔离和限额的普通进程**。在宿主机上 `ps aux` 能看到容器里的进程；容器里的 OOM、fd 上限、信号处理，和 [12 章](./12-Linux与排障命令.md)讲的完全是同一回事。
+> 🎯 **落地要点**：**容器就是宿主机上一个被隔离和限额的普通进程**。在宿主机上 `ps aux` 能看到容器里的进程；容器里的 OOM、fd 上限、信号处理，和 [13 章](./13-Linux与排障命令.md)讲的完全是同一回事。
 
 ### 1.2 namespace 与 cgroup：隔离与限额
 
@@ -267,7 +267,7 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", \
 
 容器内的 root 默认就是宿主机内核眼中的 root（除非启用了 user namespace 映射）。一旦出现容器逃逸漏洞，非 root 是最后一道防线。三栈示例都在最终阶段创建或使用了非 root 用户，并用 `COPY --chown` 设置文件属主。
 
-K8s 中可以进一步用 `runAsNonRoot: true` 强制校验（[14 章](./14-Kubernetes核心与实践.md)）：这要求镜像中的 `USER` 是**数字 UID**，写成用户名时 kubelet 无法确认它不是 root。
+K8s 中可以进一步用 `runAsNonRoot: true` 强制校验（[15 章](./15-Kubernetes核心与实践.md)）：这要求镜像中的 `USER` 是**数字 UID**，写成用户名时 kubelet 无法确认它不是 root。
 
 ### 4.2 基础镜像选择
 
@@ -311,7 +311,7 @@ trivy image --severity HIGH,CRITICAL --ignore-unfixed chat-api:1.4.2   # 同类�
 
 - 扫描结果分两类：**基础镜像的系统包**（换新基础镜像解决）和**应用依赖**（升级依赖解决）
 - `--ignore-unfixed` 只关注已有修复版本的漏洞，避免团队被无法处理的告警淹没
-- 扫描器本身也是供应链的一环：2026 年 3 月 Trivy 的发行版本与 GitHub Action 标签曾被攻击者篡改，CI 中引用扫描器同样要固定版本与 SHA（[16 章第八节](./16-CICD与发布策略.md#八供应链安全)）
+- 扫描器本身也是供应链的一环：2026 年 3 月 Trivy 的发行版本与 GitHub Action 标签曾被攻击者篡改，CI 中引用扫描器同样要固定版本与 SHA（[17 章第八节](./17-CICD与发布策略.md#八供应链安全)）
 
 ### 4.5 不把密钥打进镜像
 
@@ -332,7 +332,7 @@ RUN --mount=type=secret,id=npmrc,target=/root/.npmrc pnpm install --frozen-lockf
 docker history --no-trunc chat-api:1.4.2 | grep -iE 'key|token|secret|password'   # 审查已有镜像
 ```
 
-运行期密钥的注入方式：本地用 Compose 的 `env_file`，单机生产用 systemd / Compose 引用权限为 `600` 的文件，K8s 用 Secret 并对接外部密钥管理（[14 章](./14-Kubernetes核心与实践.md)、[06 章](../L2-核心能力/06-认证授权与Web安全.md)）。
+运行期密钥的注入方式：本地用 Compose 的 `env_file`，单机生产用 systemd / Compose 引用权限为 `600` 的文件，K8s 用 Secret 并对接外部密钥管理（[15 章](./15-Kubernetes核心与实践.md)、[07 章](../L2-核心能力/07-认证授权与Web安全.md)）。
 
 ---
 
@@ -370,7 +370,7 @@ CMD ["node", "dist/main.js"]
 
 应用会派生子进程（调用外部命令、Python 多进程）时，需要一个轻量 init 负责转发信号和回收僵尸：`docker run --init`、Compose 的 `init: true`，或在镜像中安装 **tini** 并作为 `ENTRYPOINT`。K8s 没有 `--init` 选项，需要的话把 tini 打进镜像。
 
-停机的时间预算：`docker stop -t 45`、Compose 的 `stop_grace_period: 45s`、K8s 的 `terminationGracePeriodSeconds` 都要大于应用自身的停机超时。应用侧如何排空请求与流式连接见 [08 章第七节](../L2-核心能力/08-并发与可靠性.md#七优雅停机)。
+停机的时间预算：`docker stop -t 45`、Compose 的 `stop_grace_period: 45s`、K8s 的 `terminationGracePeriodSeconds` 都要大于应用自身的停机超时。应用侧如何排空请求与流式连接见 [09 章第七节](../L2-核心能力/09-并发与可靠性.md#七优雅停机)。
 
 ---
 
@@ -396,7 +396,7 @@ ports:
   - "127.0.0.1:5432:5432"  # 正例：只允许宿主机本地访问（本地调试用）
 ```
 
-> ⚠️ **注意**：Docker 发布端口时**直接写入 iptables 规则**，这些规则先于 ufw / firewalld 的规则生效。在服务器上用 ufw 拒绝了 5432，Docker 发布的 `5432:5432` 依然可以从公网访问。生产环境中数据库、Redis 不发布端口，只在 Compose 内部网络中访问；确需访问时绑定 `127.0.0.1` 并经 SSH 隧道（[12 章 6.3](./12-Linux与排障命令.md#63-端口转发本地访问内网数据库)）。
+> ⚠️ **注意**：Docker 发布端口时**直接写入 iptables 规则**，这些规则先于 ufw / firewalld 的规则生效。在服务器上用 ufw 拒绝了 5432，Docker 发布的 `5432:5432` 依然可以从公网访问。生产环境中数据库、Redis 不发布端口，只在 Compose 内部网络中访问；确需访问时绑定 `127.0.0.1` 并经 SSH 隧道（[13 章 6.3](./13-Linux与排障命令.md#63-端口转发本地访问内网数据库)）。
 
 ### 6.3 资源限制与日志
 
@@ -406,7 +406,7 @@ docker stats                       # 实时查看各容器 CPU / 内存
 docker inspect -f '{{.State.OOMKilled}} {{.State.ExitCode}}' chat-api   # 退出码 137 = 被 SIGKILL，常见于 OOM
 ```
 
-Docker 默认的 `json-file` 日志驱动**不轮转**，长期运行的容器日志会写满磁盘（[12 章 3.3](./12-Linux与排障命令.md#33-磁盘写满最常见的低级事故)）。在 `/etc/docker/daemon.json` 中统一配置：
+Docker 默认的 `json-file` 日志驱动**不轮转**，长期运行的容器日志会写满磁盘（[13 章 3.3](./13-Linux与排障命令.md#33-磁盘写满最常见的低级事故)）。在 `/etc/docker/daemon.json` 中统一配置：
 
 ```json
 {
@@ -563,7 +563,7 @@ docker compose config                            # 输出合并、插值后的�
 
 ### 7.5 Compose 用于小规模生产的边界
 
-单台云服务器 + Compose 是验证期和起步期的合理选择（[15 章](./15-部署架构与云.md#一部署形态选型)），但要清楚它**做不到**什么：
+单台云服务器 + Compose 是验证期和起步期的合理选择（[16 章](./16-部署架构与云.md#一部署形态选型)），但要清楚它**做不到**什么：
 
 | 能力 | Compose | 需要时的出路 |
 |---|---|---|
@@ -607,7 +607,7 @@ uname -m                                                         # 服务器架�
 - 本地保存多平台镜像需要支持 manifest list 的镜像存储；Docker Desktop 与 Engine 29 新安装默认的 containerd 镜像存储满足要求
 - Java 的 jar、Node 的纯 JS、Python 的纯 Python 代码本身与架构无关，**真正受影响的是基础镜像和原生扩展**（`sharp`、`bcrypt`、`psycopg` 二进制包、`numpy` 等）。不要把 Mac 上安装好的 `node_modules` / `.venv` 复制进镜像，依赖一律在镜像构建过程中安装
 
-> 🎯 **落地要点**：发布到服务器的镜像只在 CI 中构建，开发者本机构建只用于本地运行。这一条同时解决了架构不一致、本地环境污染镜像、无法追溯镜像来源三个问题（[16 章](./16-CICD与发布策略.md)）。
+> 🎯 **落地要点**：发布到服务器的镜像只在 CI 中构建，开发者本机构建只用于本地运行。这一条同时解决了架构不一致、本地环境污染镜像、无法追溯镜像来源三个问题（[17 章](./17-CICD与发布策略.md)）。
 
 ---
 

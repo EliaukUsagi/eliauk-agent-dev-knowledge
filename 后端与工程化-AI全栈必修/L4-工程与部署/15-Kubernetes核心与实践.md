@@ -1,10 +1,10 @@
-# 14 Kubernetes 核心与实践
+# 15 Kubernetes 核心与实践
 
 > 本章目标：判断**何时需要 K8s**，建立"**声明期望状态 + 控制循环**"的心智模型，读懂并审查 AI 生成的 K8s YAML（Deployment、Service、Gateway API、ConfigMap / Secret、HPA、PDB），把**资源限额、探针、优雅停机、滚动更新**配对，并能按状态快速排障。
 >
 > 版本基线：Kubernetes 1.37（2026 年 8 月发布，社区同时维护 1.35~1.37 三个小版本）；Gateway API v1.7（2026 年 10 月）；社区版 Ingress-NGINX 控制器已于 2026 年 3 月退役；Helm 4（2025 年 11 月发布）。托管集群的可用版本以云厂商为准。
 >
-> 边界：部署形态选型见 [15 章](./15-部署架构与云.md#一部署形态选型)；探针语义与应用侧优雅停机见 [08 章](../L2-核心能力/08-并发与可靠性.md#七优雅停机)；镜像构建见 [13 章](./13-Docker与Compose.md)；流水线、GitOps 与发布策略见 [16 章](./16-CICD与发布策略.md)；模型推理集群见 [企业级 03 章](../../企业级AI应用开发实战/03-模型层-选型私有化推理与微调.md#369-从单机到集群)。
+> 边界：部署形态选型见 [16 章](./16-部署架构与云.md#一部署形态选型)；探针语义与应用侧优雅停机见 [09 章](../L2-核心能力/09-并发与可靠性.md#七优雅停机)；镜像构建见 [14 章](./14-Docker与Compose.md)；流水线、GitOps 与发布策略见 [17 章](./17-CICD与发布策略.md)；模型推理集群见 [企业级 03 章](../../企业级AI应用开发实战/03-模型层-选型私有化推理与微调.md#369-从单机到集群)。
 
 ---
 
@@ -132,12 +132,12 @@ Gateway API 把入口配置按**角色拆分**，解决了 Ingress 时代"所有
 | **Gateway** | 平台 / 运维团队 | 监听端口、TLS 证书、允许哪些 Namespace 挂载路由 |
 | **HTTPRoute** | 应用团队 | 域名、路径匹配、后端 Service、超时、重试、流量拆分 |
 
-超时、重试、按权重拆分流量（金丝雀，[16 章](./16-CICD与发布策略.md#六发布策略)）都是 HTTPRoute 的标准字段，不再依赖某个实现的私有注解。各实现对扩展功能的支持度不同，以其一致性测试报告为准。
+超时、重试、按权重拆分流量（金丝雀，[17 章](./17-CICD与发布策略.md#六发布策略)）都是 HTTPRoute 的标准字段，不再依赖某个实现的私有注解。各实现对扩展功能的支持度不同，以其一致性测试报告为准。
 
 ### 3.4 有状态与批处理工作负载
 
-- **StatefulSet**：Pod 名称固定（`pg-0`、`pg-1`）、每个副本有独立 PVC、按序启停。能在 K8s 里跑数据库，但备份、升级、故障切换都要自己负责；中小团队**数据库优先用托管服务**（[15 章](./15-部署架构与云.md#六数据层托管还是自建)）
-- **Job**：数据库迁移、一次性数据修复。迁移随发布执行的方式见 [16 章 5.4](./16-CICD与发布策略.md#54-迁移在哪里执行)
+- **StatefulSet**：Pod 名称固定（`pg-0`、`pg-1`）、每个副本有独立 PVC、按序启停。能在 K8s 里跑数据库，但备份、升级、故障切换都要自己负责；中小团队**数据库优先用托管服务**（[16 章](./16-部署架构与云.md#六数据层托管还是自建)）
+- **Job**：数据库迁移、一次性数据修复。迁移随发布执行的方式见 [17 章 5.4](./17-CICD与发布策略.md#54-迁移在哪里执行)
 - **CronJob**：设置 `concurrencyPolicy: Forbid` 防止上一次没跑完下一次又开始；任务本身要幂等，因为调度器可能漏跑或重跑
 - **PV / PVC**：Deployment 的多个副本挂同一块只支持 `ReadWriteOnce` 的云盘会失败。用户上传的文件放对象存储，而不是 PVC
 
@@ -220,7 +220,7 @@ spec:
             - configMapRef: { name: chat-api-config }
             - secretRef: { name: chat-api-secret }
           env:
-            - { name: WEB_CONCURRENCY, value: "2" }   # 显式指定 worker 数（13 章 3.3）
+            - { name: WEB_CONCURRENCY, value: "2" }   # 显式指定 worker 数（14 章 3.3）
           resources:
             requests: { cpu: 500m, memory: 768Mi }    # 调度依据，也是 HPA 利用率的分母
             limits: { memory: 768Mi }                 # 内存 limit = request；CPU 不设 limit 的取舍见 5.2
@@ -401,7 +401,7 @@ spec:
 
 ### 6.1 三种探针的配置要点
 
-三种探针的语义与"liveness 不查外部依赖"的原则见 [08 章第八节](../L2-核心能力/08-并发与可靠性.md#八健康检查)。这里只讲配置：
+三种探针的语义与"liveness 不查外部依赖"的原则见 [09 章第八节](../L2-核心能力/09-并发与可靠性.md#八健康检查)。这里只讲配置：
 
 | 参数 | 默认值 | 建议 |
 |---|---|---|
@@ -433,7 +433,7 @@ livenessProbe:
 
 ### 6.3 停机时序与长连接 / SSE
 
-Pod 删除时，"从端点中摘除"与"执行 preStop → 发送 SIGTERM"**并行发生**，完整时序见 [08 章 7.2](../L2-核心能力/08-并发与可靠性.md#七优雅停机)。K8s 侧需要配对的数字：
+Pod 删除时，"从端点中摘除"与"执行 preStop → 发送 SIGTERM"**并行发生**，完整时序见 [09 章 7.2](../L2-核心能力/09-并发与可靠性.md#七优雅停机)。K8s 侧需要配对的数字：
 
 ```text
 terminationGracePeriodSeconds  ≥  preStop 等待  +  应用停机超时  +  余量
@@ -444,7 +444,7 @@ terminationGracePeriodSeconds  ≥  preStop 等待  +  应用停机超时  +  �
 - 应用的停机超时（Spring 的 `timeout-per-shutdown-phase`、Uvicorn 的 `--timeout-graceful-shutdown`、Node 自己的强制退出计时器）必须**小于**宽限期减去 preStop
 - **SSE / 长流式对话**：宽限期不可能无限长。可靠的做法是应用收到 SIGTERM 后**通知客户端重连**（发送重连事件后关闭），前端基于消息 ID 断点续传到新 Pod；宽限期覆盖"大多数流能自然结束"的时长即可
 - **长连接不会自动再均衡**：扩容后，已建立的 SSE / WebSocket / HTTP/2 连接仍停留在旧 Pod 上，新 Pod 只接到新连接。HPA 扩容对存量长连接的负载缓解有延迟，这也是 4.5 中限制缩容速度的原因
-- 队列 Worker 的宽限期要覆盖单个任务的最长执行时间，或保证任务可被中断后安全重试（[07 章](../L2-核心能力/07-异步任务与消息队列.md)）
+- 队列 Worker 的宽限期要覆盖单个任务的最长执行时间，或保证任务可被中断后安全重试（[08 章](../L2-核心能力/08-异步任务与消息队列.md)）
 
 ---
 
@@ -467,8 +467,8 @@ kubectl -n ai-chat rollout restart deploy/chat-api               # 按滚动策�
 ```
 
 - 新 Pod 的 readiness 一直不通过时，滚动更新会**卡住而不是继续**（`maxUnavailable: 0` 时旧版本保持服务），这正是 readiness 设计正确的价值
-- 使用 GitOps 时，`rollout undo` 只是临时止血，事后必须在 Git 中回退，否则下次同步会把坏版本带回来（[16 章第七节](./16-CICD与发布策略.md#七回滚)）
-- 蓝绿、金丝雀等进阶策略见 [16 章](./16-CICD与发布策略.md#六发布策略)
+- 使用 GitOps 时，`rollout undo` 只是临时止血，事后必须在 Git 中回退，否则下次同步会把坏版本带回来（[17 章第七节](./17-CICD与发布策略.md#七回滚)）
+- 蓝绿、金丝雀等进阶策略见 [17 章](./17-CICD与发布策略.md#六发布策略)
 
 ### 7.2 HPA
 
@@ -514,7 +514,7 @@ ConfigMap 与 Secret 的两种使用方式行为不同：
 | **Sealed Secrets** | 用集群公钥加密后的密文可以安全提交 Git，由集群内控制器解密 | 纯 GitOps、没有外部密钥服务的小团队 |
 | **Secrets Store CSI Driver** | 以卷的形式直接挂载外部密钥，可不落 K8s Secret | 合规要求密钥不进入 etcd |
 
-密钥轮换、模型 API Key 的分级管理见 [06 章](../L2-核心能力/06-认证授权与Web安全.md)。
+密钥轮换、模型 API Key 的分级管理见 [07 章](../L2-核心能力/07-认证授权与Web安全.md)。
 
 ---
 
@@ -542,7 +542,7 @@ deploy/
         └── kustomization.yaml
 ```
 
-**GitOps**（Argo CD / Flux）：集群内的控制器持续把集群状态调和为 Git 仓库中声明的状态，**Git 是唯一事实来源**，变更通过 PR 审查、回滚通过 Git 回退。它把第二节的控制循环思想延伸到了发布流程。流水线如何与 GitOps 衔接见 [16 章](./16-CICD与发布策略.md)。
+**GitOps**（Argo CD / Flux）：集群内的控制器持续把集群状态调和为 Git 仓库中声明的状态，**Git 是唯一事实来源**，变更通过 PR 审查、回滚通过 Git 回退。它把第二节的控制循环思想延伸到了发布流程。流水线如何与 GitOps 衔接见 [17 章](./17-CICD与发布策略.md)。
 
 ---
 
@@ -606,7 +606,7 @@ graph TD
 | **ContainerCreating** 长时间不动 | `describe pod` | 卷挂载失败（云盘仍挂在旧节点上）、CNI 分配 IP 失败 |
 | **CreateContainerConfigError** | `describe pod` | 引用的 ConfigMap / Secret 或其中的 key 不存在 |
 | **ImagePullBackOff / ErrImagePull** | `describe pod` 中的拉取错误 | tag 拼错或未推送、私有仓库缺少 `imagePullSecrets`、公共仓库限流、镜像已被删除（如 `bitnami/*`） |
-| **CrashLoopBackOff** | `logs --previous`、`describe` 中的 `Last State` 与 `Exit Code` | 配置或环境变量缺失、连不上数据库、端口冲突、liveness 误杀；日志为 `exec format error` 时是**镜像架构不匹配**（[13 章第八节](./13-Docker与Compose.md#八多架构构建apple-silicon-与服务器)） |
+| **CrashLoopBackOff** | `logs --previous`、`describe` 中的 `Last State` 与 `Exit Code` | 配置或环境变量缺失、连不上数据库、端口冲突、liveness 误杀；日志为 `exec format error` 时是**镜像架构不匹配**（[14 章第八节](./14-Docker与Compose.md#八多架构构建apple-silicon-与服务器)） |
 | **OOMKilled**（退出码 137） | `describe pod` 的 `Last State: Terminated, Reason: OOMKilled` | 内存 limit 低于实际需要、JVM / Node 堆参数与 limit 不匹配、内存泄漏 |
 | **Running 但 READY 0/1** | `describe` 中的 readiness 失败信息；`port-forward` 后手动请求 `/readyz` | 依赖不可达、探针路径或端口写错、应用监听 `127.0.0.1` 而非 `0.0.0.0` |
 | **Service 不通 / 网关 503** | `get endpointslices`、`get httproute -o yaml` | selector 与 Pod 标签不一致、`targetPort` 写错、HTTPRoute 未被 Gateway 接受（Namespace 未被允许、跨 Namespace 引用缺授权） |
@@ -614,7 +614,7 @@ graph TD
 | **Evicted** | `describe pod`、`describe node` 的 Conditions | 节点内存 / 磁盘压力；容器日志或临时文件写满节点磁盘 |
 | **重启次数持续增加但状态 Running** | `describe` 看重启原因、监控探针失败率 | liveness 过严或检查了外部依赖、间歇性 OOM |
 
-> 🎯 **落地要点**：排障顺序固定为 **`get` 看状态 → `describe` 看事件 → `logs --previous` 看崩溃前日志 → `get endpointslices` 看流量链路**。绝大多数问题在前三步就能定位。系统化的排障方法论见 [17 章](./17-可观测性与线上排障.md#六排障方法论)。
+> 🎯 **落地要点**：排障顺序固定为 **`get` 看状态 → `describe` 看事件 → `logs --previous` 看崩溃前日志 → `get endpointslices` 看流量链路**。绝大多数问题在前三步就能定位。系统化的排障方法论见 [18 章](./18-可观测性与线上排障.md#六排障方法论)。
 
 ---
 

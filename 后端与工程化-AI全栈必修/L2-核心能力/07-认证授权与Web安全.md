@@ -1,10 +1,10 @@
-# 06 认证、授权与 Web 安全
+# 07 认证、授权与 Web 安全
 
 > 本章目标：分清**认证与授权**，能在 **Session 与 JWT** 之间做出有依据的选择，看懂 **OAuth 2.x / OIDC 授权码 + PKCE** 流程，在每个接口上做好**资源级权限检查**与**多租户隔离**，并能按 **OWASP Top 10:2025** 逐条审查 AI 写的后端代码。
 >
 > 版本基线：OWASP Top 10:2025；OAuth 2.1 截至 2026 年 10 月仍为 IETF 草案（draft-17），其要求已大多体现在 RFC 9700（OAuth 2.0 安全最佳实践，2025 年 1 月发布）中；Spring Security 7（Spring Authorization Server 已并入）。
 >
-> 边界：CORS 的服务端配置见 [01 章](../L1-认知切换/01-网络与HTTP-服务端视角.md)；HTTPS 与证书见 [15 章](../L4-工程与部署/15-部署架构与云.md)；K8s Secret 见 [14 章](../L4-工程与部署/14-Kubernetes核心与实践.md)；依赖扫描与 CI 密钥见 [16 章](../L4-工程与部署/16-CICD与发布策略.md)；提示注入、Agent 权限与沙箱见 [企业级 10 章](../../企业级AI应用开发实战/10-安全权限与上线清单.md)。
+> 边界：CORS 的服务端配置见 [01 章](../L1-认知切换/01-网络与HTTP-服务端视角.md)；HTTPS 与证书见 [16 章](../L4-工程与部署/16-部署架构与云.md)；K8s Secret 见 [15 章](../L4-工程与部署/15-Kubernetes核心与实践.md)；依赖扫描与 CI 密钥见 [17 章](../L4-工程与部署/17-CICD与发布策略.md)；提示注入、Agent 权限与沙箱见 [企业级 10 章](../../企业级AI应用开发实战/10-安全权限与上线清单.md)。
 
 ---
 
@@ -381,7 +381,7 @@ async def update_kb(body: UpdateKb, kb: KnowledgeBase = Depends(editable_kb)):
     ...   # 拿到的 kb 已经过授权，业务代码无法绕过
 ```
 
-> 🎯 **落地要点**：三栈的共同模式是**把"加载资源 + 校验权限"合成一步**，业务代码只能拿到已授权的对象。另外两条原则：**默认拒绝**（新接口不加任何注解时应该是不可访问的，而不是公开的）；**用低权限测试账号写越权测试**，作为每个资源接口的必备用例（[18 章](../L4-工程与部署/18-测试策略.md)）。
+> 🎯 **落地要点**：三栈的共同模式是**把"加载资源 + 校验权限"合成一步**，业务代码只能拿到已授权的对象。另外两条原则：**默认拒绝**（新接口不加任何注解时应该是不可访问的，而不是公开的）；**用低权限测试账号写越权测试**，作为每个资源接口的必备用例（[19 章](../L4-工程与部署/19-测试策略.md)）。
 
 ---
 
@@ -420,7 +420,7 @@ COMMIT;
 
 > ⚠️ **注意**：RLS 的三个高频坑。① 用会话级 `SET`（而不是事务级）设置租户，连接归还连接池后，**下一个请求会继承上一个租户的身份**；② 超级用户和带 `BYPASSRLS` 属性的角色绕过所有策略，应用连接数据库要用普通角色；③ 未设置 `app.tenant_id` 时 `current_setting` 会报错，这是期望的"失败即拒绝"，不要为了消除报错改成返回全部数据。
 
-> 🎯 **落地要点**：租户维度不止存在于数据库表。**缓存 key、向量库的过滤字段、对象存储的路径前缀、消息队列的消息体、日志与 trace** 都要带租户标识（缓存见 [05 章 4.2](./05-缓存与Redis.md#42-key-设计)）。在 ORM 层还可以配置全局租户过滤（如 Hibernate 的 `@TenantId`、Prisma Client 扩展），和 RLS 形成双重保护。
+> 🎯 **落地要点**：租户维度不止存在于数据库表。**缓存 key、向量库的过滤字段、对象存储的路径前缀、消息队列的消息体、日志与 trace** 都要带租户标识（缓存见 [06 章 4.2](./06-缓存与Redis.md#42-key-设计)）。在 ORM 层还可以配置全局租户过滤（如 Hibernate 的 `@TenantId`、Prisma Client 扩展），和 RLS 形成双重保护。
 
 ---
 
@@ -446,7 +446,7 @@ if ph.check_needs_rehash(stored):        # 参数升级后，在用户下次登�
 
 TypeScript 用 `argon2` 包（`argon2.hash` / `argon2.verify`）；Java 用 Spring Security 的 `DelegatingPasswordEncoder`，存储格式带 `{bcrypt}`、`{argon2}` 等前缀，便于将来迁移算法。
 
-配套措施：登录接口按账号和 IP 限流（[05 章第七节](./05-缓存与Redis.md#七限流)）；错误提示统一为"账号或密码错误"，不区分"账号不存在"；登录成功后**重新生成 session ID**（防会话固定攻击）；支持 MFA；密码重置令牌一次性、短时有效、存哈希。
+配套措施：登录接口按账号和 IP 限流（[06 章第七节](./06-缓存与Redis.md#七限流)）；错误提示统一为"账号或密码错误"，不区分"账号不存在"；登录成功后**重新生成 session ID**（防会话固定攻击）；支持 MFA；密码重置令牌一次性、短时有效、存哈希。
 
 ### 7.2 API Key
 
@@ -488,7 +488,7 @@ if (!row || row.revokedAt || (row.expiresAt && row.expiresAt < new Date())) thro
 |---|---|---|---|---|
 | **A01** | 访问控制失效（**含 SSRF**） | 按 ID 直接查数据；新接口没加鉴权；任意 URL 抓取 | 只校验登录不校验归属 | 资源级授权、默认拒绝、SSRF 防护（8.3） |
 | **A02** | 安全配置错误 | 生产开着调试模式；Actuator 端点全暴露；默认账号密码；错误页带堆栈 | `management.endpoints.web.exposure.include=*`；`DEBUG=True` | 按环境分离配置，生产配置基线检查 |
-| **A03** | 软件供应链失效 | 依赖不锁版本；安装来历不明的包；镜像不验证 | 引入不存在或拼写相近的包名（AI 幻觉包名可被抢注） | lockfile、依赖扫描、SBOM（[16 章](../L4-工程与部署/16-CICD与发布策略.md)） |
+| **A03** | 软件供应链失效 | 依赖不锁版本；安装来历不明的包；镜像不验证 | 引入不存在或拼写相近的包名（AI 幻觉包名可被抢注） | lockfile、依赖扫描、SBOM（[17 章](../L4-工程与部署/17-CICD与发布策略.md)） |
 | **A04** | 加密机制失效 | MD5 存密码；密钥写死在代码里；关闭 TLS 证书校验 | `verify=False`、`rejectUnauthorized: false`；`Math.random()` 生成令牌 | 第七节、第九节 |
 | **A05** | 注入 | SQL / 命令 / NoSQL / 模板拼接；XSS | 字符串模板拼 SQL；`shell=True` | 参数化、白名单、不经过 shell（8.2） |
 | **A06** | 不安全设计 | 验证码接口无限流；优惠券可重复领取；额度可被并发绕过 | 只实现"正常路径" | 威胁建模、限流、业务约束写进数据库 |
@@ -593,7 +593,7 @@ async def safe_fetch(url: str, max_bytes: int = 5_000_000) -> bytes:
 | Java | `ObjectInputStream.readObject`；Jackson 开启默认多态类型（`activateDefaultTyping`） | JSON + DTO；多态用显式的类型白名单 |
 | JS | 深度合并不可信对象（`__proto__` 原型污染）；`node-serialize` 等可执行代码的序列化库 | schema 校验后再合并；`Object.create(null)` 作为字典 |
 
-接收第三方 Webhook（支付回调、Git 平台事件）时：校验签名（HMAC，用常量时间比较），校验时间戳拒绝过旧请求（防重放），按事件 ID 幂等处理（[07 章](./07-异步任务与消息队列.md)）。
+接收第三方 Webhook（支付回调、Git 平台事件）时：校验签名（HMAC，用常量时间比较），校验时间戳拒绝过旧请求（防重放），按事件 ID 幂等处理（[08 章](./08-异步任务与消息队列.md)）。
 
 ### 8.5 文件上传
 
@@ -622,7 +622,7 @@ log.info("login attempt userId={} ip={} result={}", userId, clientIp, result);
 
 - 在日志框架层配置**脱敏过滤器**，作为兜底（字段名匹配 `password`、`token`、`authorization`、`secret` 等）
 - LLM 的 prompt 与回复同样包含用户隐私，trace 平台要脱敏并控制访问权限（[企业级 09 章](../../企业级AI应用开发实战/09-LLMOps-可观测评测与AI网关.md)）
-- **审计日志**单独记录：登录成功 / 失败、权限变更、API Key 创建与吊销、数据导出，并对异常模式**配置告警**（[17 章](../L4-工程与部署/17-可观测性与线上排障.md)）
+- **审计日志**单独记录：登录成功 / 失败、权限变更、API Key 创建与吊销、数据导出，并对异常模式**配置告警**（[18 章](../L4-工程与部署/18-可观测性与线上排障.md)）
 
 ```ts
 // ❌ A10：授权服务超时 = 放行；异常被吞，攻击者只要让授权服务变慢就能绕过
@@ -636,7 +636,7 @@ async function canView(user: User, docId: string) {
 }
 ```
 
-返回给客户端的错误只包含错误码和通用信息，**堆栈、SQL、内部路径只进日志**（错误模型见 [03 章](./03-API设计.md)）。
+返回给客户端的错误只包含错误码和通用信息，**堆栈、SQL、内部路径只进日志**（错误模型见 [04 章](./04-API设计.md)）。
 
 ---
 
@@ -651,9 +651,9 @@ async function canView(user: User, docId: string) {
 | 平台注入的环境变量 | 中小项目的生产环境 | 会出现在进程环境、崩溃转储、子进程中；不便审计与轮换 |
 | **Secret Manager**（AWS Secrets Manager、GCP Secret Manager、Azure Key Vault、国内云的 KMS 凭据管家） | 生产环境推荐 | 访问有审计日志，支持自动轮换，按服务授权 |
 | **HashiCorp Vault / OpenBao** | 多云、私有化、需要动态密钥 | 可按需签发短期数据库账号，用完自动失效；运维成本高 |
-| K8s Secret | K8s 部署 | 默认只是 Base64 编码，需开启静态加密或对接外部密钥管理（[14 章](../L4-工程与部署/14-Kubernetes核心与实践.md)） |
+| K8s Secret | K8s 部署 | 默认只是 Base64 编码，需开启静态加密或对接外部密钥管理（[15 章](../L4-工程与部署/15-Kubernetes核心与实践.md)） |
 
-基本规则：每个环境独立的密钥；每个服务只拿到自己需要的密钥；提交前用 gitleaks 等工具扫描，开启代码平台的推送保护；CI 中的密钥管理见 [16 章](../L4-工程与部署/16-CICD与发布策略.md)。
+基本规则：每个环境独立的密钥；每个服务只拿到自己需要的密钥；提交前用 gitleaks 等工具扫描，开启代码平台的推送保护；CI 中的密钥管理见 [17 章](../L4-工程与部署/17-CICD与发布策略.md)。
 
 ### 9.2 前端不能出现服务端密钥
 
@@ -706,9 +706,9 @@ graph LR
 | `Referrer-Policy` | 控制跳转时泄露的来源 URL | `strict-origin-when-cross-origin` |
 | `Cache-Control` | 含用户数据的 API 响应不被中间层缓存 | `no-store` |
 
-Express / NestJS 可用 `helmet` 统一设置，Spring Security 默认会添加其中一部分（如 HSTS、`nosniff`、`X-Frame-Options`），FastAPI 通常在反向代理层（[15 章](../L4-工程与部署/15-部署架构与云.md)）或中间件中设置。同时移除暴露技术栈与版本号的 `X-Powered-By`、`Server` 头。
+Express / NestJS 可用 `helmet` 统一设置，Spring Security 默认会添加其中一部分（如 HSTS、`nosniff`、`X-Frame-Options`），FastAPI 通常在反向代理层（[16 章](../L4-工程与部署/16-部署架构与云.md)）或中间件中设置。同时移除暴露技术栈与版本号的 `X-Powered-By`、`Server` 头。
 
-依赖漏洞扫描（`npm audit`、`pip-audit`、OSV-Scanner、Dependabot / Renovate）与镜像扫描接入 CI 的方式见 [16 章](../L4-工程与部署/16-CICD与发布策略.md) 与 [13 章](../L4-工程与部署/13-Docker与Compose.md)。AI 引入新依赖时，先确认包名真实存在、维护活跃、下载量正常。
+依赖漏洞扫描（`npm audit`、`pip-audit`、OSV-Scanner、Dependabot / Renovate）与镜像扫描接入 CI 的方式见 [17 章](../L4-工程与部署/17-CICD与发布策略.md) 与 [14 章](../L4-工程与部署/14-Docker与Compose.md)。AI 引入新依赖时，先确认包名真实存在、维护活跃、下载量正常。
 
 ---
 

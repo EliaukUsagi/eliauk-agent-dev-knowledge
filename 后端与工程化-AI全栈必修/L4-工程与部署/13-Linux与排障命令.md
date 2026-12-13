@@ -1,10 +1,10 @@
-# 12 Linux 与排障命令
+# 13 Linux 与排障命令
 
 > 本章目标：建立服务端 Linux 的**核心心智**（文件、进程、信号、文件描述符、权限、环境变量），能用 **systemd** 把应用托管成可靠的服务，并掌握一套覆盖**资源、网络、日志、SSH 与语言运行时**的排障工具链，线上出问题时知道**先敲哪条命令**。
 >
 > 版本基线：命令以 systemd 发行版（Debian / Ubuntu、RHEL 系）为准；运行时以 Java 25 LTS、Node.js 26 LTS（2026 年 10 月进入 Active LTS）、Python 3.14 / 3.15（3.15 于 2026 年 10 月发布）为例。具体参数以 `man` 与官方文档为准。
 >
-> 边界：容器内的进程与信号见 [13 章](./13-Docker与Compose.md)，K8s 对象排障见 [14 章](./14-Kubernetes核心与实践.md)，应用层的优雅停机见 [08 章](../L2-核心能力/08-并发与可靠性.md#七优雅停机)，证书续期与反代配置见 [15 章](./15-部署架构与云.md)，系统化排障方法论与复盘见 [17 章](./17-可观测性与线上排障.md#六排障方法论)。
+> 边界：容器内的进程与信号见 [14 章](./14-Docker与Compose.md)，K8s 对象排障见 [15 章](./15-Kubernetes核心与实践.md)，应用层的优雅停机见 [09 章](../L2-核心能力/09-并发与可靠性.md#七优雅停机)，证书续期与反代配置见 [16 章](./16-部署架构与云.md)，系统化排障方法论与复盘见 [18 章](./18-可观测性与线上排障.md#六排障方法论)。
 
 ---
 
@@ -61,7 +61,7 @@ kill -TERM 12345; sleep 30; kill -0 12345 2>/dev/null && kill -KILL 12345
 
 另外两个要认得的进程状态：**僵尸进程**（`Z`，子进程已退出但父进程没回收，占 PID 不占内存）和**不可中断睡眠**（`D`，通常卡在磁盘或 NFS I/O 上，`kill -9` 也杀不掉）。`ps -eo pid,ppid,stat,cmd | awk '$3 ~ /Z|D/'` 可以列出它们。
 
-应用如何响应 SIGTERM（停止接新请求、排空在途请求、关闭连接池）见 [08 章第七节](../L2-核心能力/08-并发与可靠性.md#七优雅停机)。
+应用如何响应 SIGTERM（停止接新请求、排空在途请求、关闭连接池）见 [09 章第七节](../L2-核心能力/09-并发与可靠性.md#七优雅停机)。
 
 ### 1.3 文件描述符与 ulimit
 
@@ -137,7 +137,7 @@ EnvironmentFile=/etc/chat-api/env
 
 ### 2.1 为什么用 systemd
 
-`nohup ... &` 和 `screen` / `tmux` 既不会在崩溃后重启、也不会开机自启，日志无轮转，只适合临时任务；pm2 / supervisord 可用，但多了一层进程管理器。**systemd** 同时提供崩溃重启、开机自启、journald 日志收集、cgroup 资源限制与沙箱选项，是裸机 / 云服务器部署的默认选择。容器化部署时进程管理交给容器运行时或 K8s，不在容器里再跑 systemd（[13 章](./13-Docker与Compose.md)）。
+`nohup ... &` 和 `screen` / `tmux` 既不会在崩溃后重启、也不会开机自启，日志无轮转，只适合临时任务；pm2 / supervisord 可用，但多了一层进程管理器。**systemd** 同时提供崩溃重启、开机自启、journald 日志收集、cgroup 资源限制与沙箱选项，是裸机 / 云服务器部署的默认选择。容器化部署时进程管理交给容器运行时或 K8s，不在容器里再跑 systemd（[14 章](./14-Docker与Compose.md)）。
 
 ### 2.2 编写 unit 文件
 
@@ -206,7 +206,7 @@ ExecStart=/opt/chat-api/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8
   --workers 2 --timeout-graceful-shutdown 40
 ```
 
-> 🎯 **落地要点**：后端服务监听 `127.0.0.1`，由同机的反向代理对外（[15 章](./15-部署架构与云.md)）。写完 unit 后用 `systemd-analyze security chat-api` 查看沙箱评分，按提示补充 `ProtectKernelTunables=`、`RestrictAddressFamilies=` 等选项。
+> 🎯 **落地要点**：后端服务监听 `127.0.0.1`，由同机的反向代理对外（[16 章](./16-部署架构与云.md)）。写完 unit 后用 `systemd-analyze security chat-api` 查看沙箱评分，按提示补充 `ProtectKernelTunables=`、`RestrictAddressFamilies=` 等选项。
 
 ### 2.3 常用命令
 
@@ -277,7 +277,7 @@ systemctl status chat-api        # 被 cgroup OOM 时显示 "oom-kill" 或 statu
 
 ### 3.3 磁盘写满：最常见的低级事故
 
-磁盘写满后，数据库拒绝写入、应用无法写日志甚至无法启动、SSH 登录变慢。元凶多半是**日志**：应用日志无轮转、journald 无上限、Docker 容器日志（[13 章](./13-Docker与Compose.md)）、调试时打开的 DEBUG 级别。
+磁盘写满后，数据库拒绝写入、应用无法写日志甚至无法启动、SSH 登录变慢。元凶多半是**日志**：应用日志无轮转、journald 无上限、Docker 容器日志（[14 章](./14-Docker与Compose.md)）、调试时打开的 DEBUG 级别。
 
 ```mermaid
 graph TD
@@ -389,7 +389,7 @@ openssl s_client -connect api.example.com:443 -servername api.example.com </dev/
   | openssl x509 -noout -dates -subject -issuer -ext subjectAltName
 ```
 
-输出中 `Verify return code: 0 (ok)` 表示证书链校验通过。浏览器正常但服务端调用报证书错误，最常见的原因是**服务器没有发送中间证书**：浏览器会自动补全，而 Java / Node / Python 的 HTTP 客户端不会。证书自动续期与过期防范见 [15 章](./15-部署架构与云.md#44-证书过期事故防范)。
+输出中 `Verify return code: 0 (ok)` 表示证书链校验通过。浏览器正常但服务端调用报证书错误，最常见的原因是**服务器没有发送中间证书**：浏览器会自动补全，而 Java / Node / Python 的 HTTP 客户端不会。证书自动续期与过期防范见 [16 章](./16-部署架构与云.md#44-证书过期事故防范)。
 
 ---
 
@@ -421,7 +421,7 @@ jq -r 'select(.level == "error") | .err.type' app.log | sort | uniq -c | sort -r
 journalctl -u chat-api -o cat --since "1 hour ago" | jq -r 'select(.msg | test("llm")) | [.time, .durationMs, .model] | @tsv'
 ```
 
-> 🎯 **落地要点**：应用日志从第一天起就用**结构化 JSON**（[17 章](./17-可观测性与线上排障.md#二结构化日志)），服务器上用 `jq` 就能做过滤、聚合与串联，不必为每种日志格式写正则。单机排障用这些命令，多实例后依赖集中式日志平台。
+> 🎯 **落地要点**：应用日志从第一天起就用**结构化 JSON**（[18 章](./18-可观测性与线上排障.md#二结构化日志)），服务器上用 `jq` 就能做过滤、聚合与串联，不必为每种日志格式写正则。单机排障用这些命令，多实例后依赖集中式日志平台。
 
 ### 5.3 logrotate
 
@@ -547,7 +547,7 @@ jcmd 12345 VM.native_memory summary            # 非堆内存（需启动时加 
 
 CPU 100% 的经典定位：`top -H -p <pid>` 找到最忙的线程 ID → `printf '%x\n' <tid>` 转十六进制 → 在线程栈中搜索 `nid=0x...`。推荐的启动参数：`-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/log/chat-api/` 让 OOM 现场自动留存；GC 日志如 2.2 节所示带滚动参数。
 
-> ⚠️ **注意**：`jcmd` 需要与目标 JVM **同一用户**执行（`sudo -u app jcmd ...`）。容器常用的 JRE 镜像不带 `jcmd`，可用 `jattach` 这类独立工具，或在 K8s 中用临时调试容器（[14 章](./14-Kubernetes核心与实践.md)）。
+> ⚠️ **注意**：`jcmd` 需要与目标 JVM **同一用户**执行（`sudo -u app jcmd ...`）。容器常用的 JRE 镜像不带 `jcmd`，可用 `jattach` 这类独立工具，或在 K8s 中用临时调试容器（[15 章](./15-Kubernetes核心与实践.md)）。
 
 ### 7.2 Node
 
@@ -564,7 +564,7 @@ node --cpu-prof dist/main.js                          # 退出时写出 .cpuprof
 
 > ⚠️ **注意**：`--inspect` 等于给进程开了一个**可执行任意代码**的端口，只能绑定 `127.0.0.1` 并经 SSH 访问。Clinic.js 官方已声明不再积极维护，可能无法正确支持新版 Node，优先使用 Node 内置的 `--cpu-prof`、堆快照与 DevTools。
 
-事件循环被阻塞（CPU 密集的同步代码、巨大 JSON 的 `JSON.parse`）是 Node 服务"CPU 不高但全部请求变慢"的常见原因，用 `perf_hooks.monitorEventLoopDelay()` 暴露为指标（[17 章](./17-可观测性与线上排障.md)）。
+事件循环被阻塞（CPU 密集的同步代码、巨大 JSON 的 `JSON.parse`）是 Node 服务"CPU 不高但全部请求变慢"的常见原因，用 `perf_hooks.monitorEventLoopDelay()` 暴露为指标（[18 章](./18-可观测性与线上排障.md)）。
 
 ### 7.3 Python
 
@@ -580,7 +580,7 @@ py-spy 通过读取目标进程内存工作，通常需要 root 或 `CAP_SYS_PTR
 
 内存泄漏用标准库 `tracemalloc` 在进程内对比：`tracemalloc.start(25)` 后，在施加流量前后各取一次 `take_snapshot()`，用 `current.compare_to(baseline, "lineno")` 列出增长最多的分配位置（可做成仅内网可访问的调试接口）。
 
-FastAPI 的高发问题是**在 `async def` 中调用同步阻塞函数**（同步 HTTP 客户端、同步数据库驱动、CPU 密集计算），整个事件循环停住，`py-spy dump` 能直接看到卡在哪一行（原理见 [08 章](../L2-核心能力/08-并发与可靠性.md)）。
+FastAPI 的高发问题是**在 `async def` 中调用同步阻塞函数**（同步 HTTP 客户端、同步数据库驱动、CPU 密集计算），整个事件循环停住，`py-spy dump` 能直接看到卡在哪一行（原理见 [09 章](../L2-核心能力/09-并发与可靠性.md)）。
 
 ---
 
@@ -600,7 +600,7 @@ FastAPI 的高发问题是**在 `async def` 中调用同步阻塞函数**（同�
 | **磁盘写满** | `df -h`、`df -i`、`du -xh --max-depth=1`、`lsof +L1` | 日志无轮转、journald / 容器日志无上限、堆转储文件、已删除未释放的文件 |
 | **能 SSH 但服务极慢** | `vmstat 1`（`si/so`、`wa`）、`iostat -xz 1`、`top` 的 `st` | swap 抖动、磁盘 I/O 打满、云主机 CPU 积分耗尽 |
 
-> 🎯 **落地要点**：排障时**先保留现场再恢复服务**。重启之前花一分钟抓线程栈、堆概况、`ss -s`、关键日志片段，否则重启后问题消失，根因永远查不到。完整的排障与复盘流程见 [17 章](./17-可观测性与线上排障.md#六排障方法论)。
+> 🎯 **落地要点**：排障时**先保留现场再恢复服务**。重启之前花一分钟抓线程栈、堆概况、`ss -s`、关键日志片段，否则重启后问题消失，根因永远查不到。完整的排障与复盘流程见 [18 章](./18-可观测性与线上排障.md#六排障方法论)。
 
 ---
 
